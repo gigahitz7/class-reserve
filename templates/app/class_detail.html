@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import act, badge, field, when %}
+{% set is_host = item.host_id == me.id %}
+{% block title %}{{ item.title }} · 손끝 공방{% endblock %}
+{% block content %}
+<article class="sheet">
+  <h1>{{ item.title }}</h1>
+  <dl>
+    <div><dt>여는 사람</dt><dd>{{ item.host.name }}</dd></div>
+    <div><dt>가격</dt><dd>{{ "{:,}".format(item.price) }}원</dd></div>
+    <div><dt>일정</dt><dd>{{ item.sessions|length }}개</dd></div>
+  </dl>
+  <p class="description">{{ item.description or "소개가 없습니다." }}</p>
+</article>
+
+<h2>일정과 예약</h2>
+{% for session in item.sessions %}
+{% set mine = session.active_bookings|selectattr("user_id", "equalto", me.id)|first %}
+<section class="session">
+  <div class="session-top">
+    <div>
+      <strong>{{ when(session.starts_at) }}</strong>
+      <span>{% if session.is_over %}지난 일정{% elif session.seats_left %}{{ session.seats_left }}자리 남음{% else %}마감{% endif %} · 정원 {{ session.capacity }}명</span>
+    </div>
+    {% if mine %}{{ badge(mine) }}{% if not session.is_over %}{{ act("/app/bookings/%d/cancel" % mine.id, "예약 취소") }}{% endif %}
+    {% elif not is_host and not session.is_over and session.seats_left %}{{ act("/app/sessions/%d/book" % session.id, "예약하기", "") }}{% endif %}
+  </div>
+  {% if is_host %}
+  <ul class="rows inner">
+    {% for booking in session.bookings %}
+    <li>
+      <div><span class="name">{{ booking.user.name }}</span><span>{{ "{:,}".format(booking.amount) }}원</span></div>
+      {{ badge(booking) }}
+      {% if booking.is_active and not session.is_over %}
+      {% if booking.state.value == "pending" %}{{ act("/app/bookings/%d/confirm" % booking.id, "확정", "") }}{% endif %}
+      {{ act("/app/bookings/%d/cancel" % booking.id, "취소") }}
+      {% endif %}
+    </li>
+    {% else %}
+    <li><span>아직 예약한 회원이 없습니다.</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty">아직 일정이 없습니다.</p>
+{% endfor %}
+
+{% if is_host %}
+<h2>일정 추가</h2>
+<form class="sheet" method="post" action="/app/classes/{{ item.id }}/sessions">
+  <div class="pair">
+    {{ field("starts_at", "시작 시각", form, errors, type="datetime-local") }}
+    {{ field("capacity", "정원(명)", form, errors, "1부터 100까지", mode="numeric") }}
+  </div>
+  <button class="button">일정 추가</button>
+</form>
+{% endif %}
+
+<div class="actions">
+  {% if is_host %}
+  <a class="button plain" href="/app/classes/{{ item.id }}/edit">클래스 수정</a>
+  <details class="confirm">
+    <summary class="button plain">클래스 삭제</summary>
+    <form method="post" action="/app/classes/{{ item.id }}/delete">
+      <span>일정도 함께 지워지고 되돌릴 수 없습니다.</span>
+      <button class="button">삭제하기</button>
+    </form>
+  </details>
+  {% endif %}
+  <a class="back" href="/app/classes">목록으로</a>
+</div>
+{% endblock %}

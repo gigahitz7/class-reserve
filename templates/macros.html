@@ -1,0 +1,18 @@
+{% macro field(name, label, form, errors, hint="", type="text", mode="", complete="off") %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.get(name, '') }}" autocomplete="{{ complete }}"
+         {% if mode %}inputmode="{{ mode }}"{% endif %}
+         {% if name in errors %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+  {% if name in errors %}<p class="error" id="{{ name }}-error">{{ errors[name] }}</p>
+  {% elif hint %}<p class="hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro badge(booking) %}<span class="badge {{ booking.state.value }}">{{ booking.state.label }}</span>{% endmacro %}
+
+{% macro when(moment) %}{{ moment.strftime("%Y-%m-%d") }} ({{ "월화수목금토일"[moment.weekday()] }}) {{ moment.strftime("%H:%M") }}{% endmacro %}
+
+{% macro act(url, label, style="plain") %}
+<form method="post" action="{{ url }}"><button class="button small {{ style }}">{{ label }}</button></form>
+{% endmacro %}

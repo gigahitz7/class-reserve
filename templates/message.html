@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · 손끝 공방{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ body }}</p>
+<p><a class="button" href="{{ '/app/classes' if user_name else '/' }}">{{ "클래스 보기" if user_name else "처음으로" }}</a></p>
+{% endblock %}

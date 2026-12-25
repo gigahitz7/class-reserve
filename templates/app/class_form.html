@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import field %}
+{% set heading = "클래스 수정" if class_id else "클래스 열기" %}
+{% block title %}{{ heading }} · 손끝 공방{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if errors %}<p class="notice bad" role="alert">저장하지 않았습니다. 표시된 {{ errors|length }}곳을 고쳐 주세요.</p>{% endif %}
+<form class="sheet" method="post" action="{{ '/app/classes/%d/edit' % class_id if class_id else '/app/classes/new' }}">
+  {{ field("title", "제목", form, errors, "예: 물레로 만드는 머그컵") }}
+  {{ field("price", "가격(원)", form, errors, "무료면 0. 가격을 바꿔도 이미 받은 예약의 금액은 그대로입니다", mode="numeric") }}
+  <div class="field">
+    <label for="description">소개 (선택)</label>
+    <textarea id="description" name="description" rows="6"
+              {% if "description" in errors %}aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ form.get("description", "") }}</textarea>
+    {% if "description" in errors %}<p class="error" id="description-error">{{ errors.description }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    <button class="button">저장</button>
+    <a class="back" href="{{ '/app/classes/%d' % class_id if class_id else '/app/classes' }}">취소</a>
+  </div>
+</form>
+{% endblock %}

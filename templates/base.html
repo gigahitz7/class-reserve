@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}손끝 공방{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">손끝 공방</a>
+    <nav>
+      {% if user_name %}
+      <span class="hello">{{ user_name }}님 환영합니다</span>
+      <a href="/app/classes">클래스</a>
+      <a href="/app">내 예약</a>
+      <form method="post" action="/logout"><button class="link">로그아웃</button></form>
+      {% else %}
+      <a href="/signup">회원가입</a>
+      <a href="/login">로그인</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

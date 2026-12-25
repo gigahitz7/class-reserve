@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}클래스 · 손끝 공방{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>클래스</h1>
+  <a class="button" href="/app/classes/new">클래스 열기</a>
+</div>
+<form class="search" method="get" action="/app/classes" role="search">
+  <label class="hidden" for="q">제목으로 찾기</label>
+  <input id="q" name="q" type="search" value="{{ keyword }}" placeholder="제목으로 찾기">
+  <button class="button plain">찾기</button>
+</form>
+{% if keyword %}<p class="result">‘{{ keyword }}’ 검색 결과 {{ classes|length }}개 · <a href="/app/classes">전체 보기</a></p>{% endif %}
+{% if classes %}
+<ul class="tickets">
+  {% for item in classes %}
+  {% set open = item.sessions|rejectattr("is_over")|list %}
+  <li>
+    <a class="ticket" href="/app/classes/{{ item.id }}">
+      <span class="ticket-main">
+        <strong>{{ item.title }}</strong>
+        <span>{{ item.host.name }} · {{ "예정된 일정 %d개"|format(open|length) if open else "예정된 일정 없음" }}</span>
+      </span>
+      <span class="ticket-price">{{ "{:,}".format(item.price) }}원</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{{ "제목에 이 말이 들어간 클래스가 없습니다." if keyword else "아직 열린 클래스가 없습니다." }}</p>
+{% endif %}
+{% endblock %}

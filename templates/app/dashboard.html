@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "macros.html" import act, badge, when %}
+{% block title %}내 예약 · 손끝 공방{% endblock %}
+{% block content %}
+<h1>{{ me.name }}님의 예약</h1>
+<nav class="filters" aria-label="예약 상태">
+  <a href="/app" {% if not status %}aria-current="page"{% endif %}>전체</a>
+  {% for item in statuses %}
+  <a href="/app?status={{ item.value }}" {% if status == item.value %}aria-current="page"{% endif %}>{{ item.label }}</a>
+  {% endfor %}
+</nav>
+{% if bookings %}
+<ul class="rows">
+  {% for booking in bookings %}
+  <li>
+    <div>
+      <a class="name" href="/app/classes/{{ booking.session.class_id }}">{{ booking.session.studio_class.title }}</a>
+      <span>{{ when(booking.session.starts_at) }} · {{ booking.session.studio_class.host.name }} · {{ "{:,}".format(booking.amount) }}원</span>
+    </div>
+    {{ badge(booking) }}
+    {% if booking.is_active and not booking.session.is_over %}{{ act("/app/bookings/%d/cancel" % booking.id, "예약 취소") }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{{ "이 상태의 예약이 없습니다." if status else "아직 예약이 없습니다." }} <a href="/app/classes">클래스 둘러보기</a></p>
+{% endif %}
+
+<div class="heading">
+  <h2>내가 연 클래스</h2>
+  <a class="button plain" href="/app/classes/new">클래스 열기</a>
+</div>
+{% if classes %}
+<ul class="rows">
+  {% for item in classes %}
+  {% set waiting = item.sessions|map(attribute="active_bookings")|sum(start=[])|selectattr("status", "equalto", "pending")|list|length %}
+  <li>
+    <div>
+      <a class="name" href="/app/classes/{{ item.id }}">{{ item.title }}</a>
+      <span>일정 {{ item.sessions|length }}개</span>
+    </div>
+    {% if waiting %}<span class="badge pending">확정 기다리는 예약 {{ waiting }}건</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">아직 연 클래스가 없습니다.</p>
+{% endif %}
+{% endblock %}

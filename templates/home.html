@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>오늘은 어떤 걸<br>만들어 볼까요?</h1>
+  <p>회원이 직접 원데이 클래스를 열고, 다른 회원이 예약하는 동네 공방입니다. 예약하면 클래스를 연 회원이 확정해 줍니다.</p>
+  <div class="actions">
+    {% if user_name %}
+    <a class="button" href="/app/classes">클래스 둘러보기</a>
+    <a class="button plain" href="/app">내 예약 보기</a>
+    {% else %}
+    <a class="button" href="/login">로그인</a>
+    <a class="button plain" href="/signup">회원가입</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
