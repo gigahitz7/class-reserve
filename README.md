@@ -43,6 +43,88 @@ python -m unittest                     # 자동 테스트 13개. 임시 DB를 �
 
 상태 변경을 보려면 `doye`로 로그인 → **클래스** → 물레로 만드는 머그컵 → **확정**을 누르고, `haneul`로 로그인해 **내 예약**을 엽니다.
 
+## 실행 확인
+
+새 가상환경에서 실제로 실행한 출력입니다. 쿠키 파일을 나눠 `haneul`(예약하는 회원)과 `doye`(클래스를 연 회원) 두 사람으로 진행했습니다. 전체 기록은 [docs/run.md](docs/run.md)에 있습니다.
+
+**1. 로그인하지 않으면 막힌다**
+
+```text
+$ (.venv/bin/uvicorn main:app > server.log 2>&1 &) ; sleep 4; grep running server.log
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+$ curl -s -i http://localhost:8000/app/classes/1 | grep -iE "^HTTP|^location"
+HTTP/1.1 303 See Other
+location: /login?next=/app/classes/1
+$ curl -s http://localhost:8000/ | grep -E "로그인|로그아웃|환영합니다" | sed "s/^ *//"
+<a href="/login">로그인</a>
+<a class="button" href="/login">로그인</a>
+```
+
+**2. 로그인 실패와 성공, 달라지는 머리글**
+
+```text
+$ curl -s -w "상태 코드 %{http_code}\n" -d "login_id=haneul&password=wrong" http://localhost:8000/login | grep -E "alert|상태"
+<p class="notice bad" role="alert">아이디나 비밀번호가 맞지 않습니다.</p>
+</html>상태 코드 401
+$ curl -s -i -c haneul.txt -d "login_id=haneul&password=haneul-pass-1&next=/app/classes/1" http://localhost:8000/login | grep -iE "^HTTP|^location"
+HTTP/1.1 303 See Other
+location: /app/classes/1
+$ curl -s -o /dev/null -c doye.txt -d "login_id=doye&password=doye-pass-1" http://localhost:8000/login
+$ curl -s -b haneul.txt http://localhost:8000/ | grep -E "로그아웃|환영합니다" | sed "s/^ *//"
+<span class="hello">김하늘님 환영합니다</span>
+<form method="post" action="/logout"><button class="link">로그아웃</button></form>
+```
+
+**3. 예약 → 대기 → 확정 → 취소**
+
+```text
+$ curl -s -i -b haneul.txt -X POST http://localhost:8000/app/sessions/2/book | grep -iE "^HTTP|^location"
+HTTP/1.1 303 See Other
+location: /app/classes/1
+$ curl -s -b haneul.txt http://localhost:8000/app | grep "badge" | sed "s/^ *//" | head -1
+<span class="badge pending">예약 대기</span>
+$ curl -s -o /dev/null -w "예약한 회원이 스스로 확정: %{http_code}\n" -b haneul.txt -X POST http://localhost:8000/app/bookings/2/confirm
+예약한 회원이 스스로 확정: 403
+$ curl -s -o /dev/null -w "클래스를 연 회원이 확정: %{http_code}\n" -b doye.txt -X POST http://localhost:8000/app/bookings/2/confirm
+클래스를 연 회원이 확정: 303
+$ curl -s -b haneul.txt http://localhost:8000/app | grep "badge" | sed "s/^ *//" | head -1
+<span class="badge confirmed">예약 확정</span>
+$ curl -s -o /dev/null -w "예약한 회원이 취소: %{http_code}\n" -b haneul.txt -X POST http://localhost:8000/app/bookings/2/cancel
+예약한 회원이 취소: 303
+$ curl -s -o /dev/null -w "취소한 예약을 다시 확정: %{http_code}\n" -b doye.txt -X POST http://localhost:8000/app/bookings/2/confirm
+취소한 예약을 다시 확정: 409
+$ python3 -c "import sqlite3; [print(row) for row in sqlite3.connect('database.db').execute('SELECT b.id, u.name, c.title, b.status FROM bookings b JOIN users u ON u.id = b.user_id JOIN class_sessions s ON s.id = b.session_id JOIN classes c ON c.id = s.class_id')]"
+(1, '김하늘', '물레로 만드는 머그컵', 'pending')
+(2, '김하늘', '물레로 만드는 머그컵', 'cancelled')
+```
+
+**4. 연관 데이터가 함께 나오는 화면**: 클래스 → 일정 → 예약 → 회원
+
+```text
+$ curl -s -b doye.txt http://localhost:8000/app/classes/1 | grep -E "<h1>|<strong>|class=\"name\"|badge" | sed "s/^ *//"
+<h1>물레로 만드는 머그컵</h1>
+<strong>2027-01-01 (금) 10:00</strong>
+<div><span class="name">김하늘</span><span>55,000원</span></div>
+<span class="badge pending">예약 대기</span>
+<strong>2027-01-08 (금) 10:00</strong>
+<div><span class="name">김하늘</span><span>55,000원</span></div>
+<span class="badge cancelled">예약 취소</span>
+```
+
+**5. 브라우저 화면**
+
+| 로그인 전 | 로그인 후 |
+|---|---|
+| ![로그인 전](docs/screens/1-before-login.png) | ![로그인 후](docs/screens/3-after-login.png) |
+| **보호 화면을 열면** | **내 예약: 예약 대기** |
+| ![로그인 필요](docs/screens/2-login-required.png) | ![예약 대기](docs/screens/4-pending.png) |
+| **확정된 뒤** | **취소한 뒤** |
+| ![예약 확정](docs/screens/6-confirmed.png) | ![예약 취소](docs/screens/7-cancelled.png) |
+
+클래스를 연 회원의 화면. 예약자 명단과 확정 버튼은 이 회원에게만 보입니다.
+
+![여는 회원 화면](docs/screens/5-host-view.png)
+
 ## 공개/보호 경로
 
 | 구분 | 경로 | 로그인하지 않고 열면 |
@@ -160,7 +242,7 @@ studio_class.sessions[0].bookings    # 클래스 → 첫 일정의 예약 목록
 | 누가, 언제 바꿀 수 있나 | `services/booking_service.py` |
 | 동시에 들어온 요청을 안전하게 저장 | `repositories/booking_repository.py` |
 
-단순 CRUD라면 `status` 칸을 아무 값으로나 고칠 수 있습니다. 그러면 취소한 예약이 확정으로 되살아나거나 정원보다 많은 사람이 예약됩니다. 그래서 상태는 `become`을 거쳐서만 바뀌고, 라우터에는 규칙을 두지 않았습니다.
+단순 CRUD라면 `status` 칸을 아무 값으로나 고칠 수 있습니다. 그러면 취소한 예약이 확정으로 되살아나거나 정원보다 많은 사람이 예약됩니다. 그래서 상태는 `become`을 거쳐서만 바뀌고, 라우터에는 규칙을 두지 않았습니다. 규칙을 라우터에 적으면 "내 예약"과 "클래스 상세" 두 화면의 취소 버튼이 서로 다르게 움직일 수 있고, 규칙을 시험하려면 매번 웹 요청을 흉내 내야 합니다.
 
 **마지막 한 자리:** "자리 확인 → 저장" 순서면 두 사람이 동시에 확인하고 둘 다 저장할 수 있습니다. 먼저 저장해 쓰기 잠금을 얻은 뒤 인원을 세고, 넘으면 되돌립니다. 테스트에서 열 명이 동시에 예약해 한 명만 성공하는 것을 확인했습니다.
 
@@ -176,11 +258,37 @@ studio_class.sessions[0].bookings    # 클래스 → 첫 일정의 예약 목록
 | `schemas/` | 폼 값 검사(Pydantic) |
 | `templates/`, `static/` | Jinja2 화면, CSS |
 
+## 앞으로 바꾼다면
+
+### 세션 대신 JWT로
+
+핵심은 `auth/dependencies.py`입니다. `load_user`가 쿠키의 회원 번호 대신 `Authorization: Bearer …`의 토큰을 풀어 회원을 찾고, `log_in`은 토큰을 만들어 돌려줍니다. 로그인 응답(`routers/public.py`)과 머리글의 이름 표시(`routers/common.py`)도 함께 고칩니다. 보호 화면의 라우터와 서비스는 `CurrentUser`만 받으므로 그대로입니다.
+
+| | 세션 쿠키 (지금) | JWT |
+|---|---|---|
+| 로그인 정보가 있는 곳 | 서명한 쿠키. 브라우저가 저절로 보냄 | 토큰. 프로그램이 요청마다 붙임 |
+| 맞는 곳 | 서버가 화면을 그리는 웹 | 모바일 앱, 다른 서비스가 부르는 API |
+| 조심할 공격 | 다른 사이트가 내 쿠키로 요청을 보내는 것(CSRF). `SameSite=Lax`로 막음 | 자바스크립트가 토큰을 훔치는 것(XSS) |
+| 강제 로그아웃 | 지금은 불가. 세션 내용을 서버 저장소에 두면 가능 | 만료될 때까지 불가. 막을 토큰 목록을 따로 두어야 함 |
+
+### 관리자처럼 역할이 늘어나면
+
+1. `User`에 `role` 칸을 더합니다. 이미 있는 표라 마이그레이션이 필요합니다(`create_all`은 있는 표에 칸을 더하지 않음).
+2. `auth/dependencies.py`에 `require_admin`을 만듭니다. `require_user`를 `Depends`로 받아 로그인 확인을 다시 쓰고, 역할만 더 확인합니다.
+3. 관리자 라우터에 `dependencies=[Depends(require_admin)]`을 겁니다. 서비스와 화면의 기존 코드는 그대로입니다.
+
+### 상태가 하나 늘어나면 (예: 확정 → 수강 완료)
+
+`models/booking.py`에서 `BookingStatus`에 값 하나, `NEXT_STATUSES`에 "확정 → 완료" 한 줄을 더하고, `services/booking_service.py`에 "수업이 끝난 뒤, 연 회원만" 규칙을 가진 함수를 만듭니다. 갈 수 있는 길이 표 한 곳에 모여 있어, 빠뜨린 규칙이 라우터나 화면에 숨어 있지 않습니다.
+
+### 이용자가 많아져 서버를 여러 대로 늘리면
+
+- 모든 서버가 같은 `SECRET_KEY`를 써야 합니다. 다르면 다른 서버로 요청이 갈 때마다 로그인이 풀립니다.
+- SQLite 파일은 여러 서버가 함께 쓸 수 없어 PostgreSQL 같은 서버형 데이터베이스로 옮깁니다. 이때 "마지막 한 자리"의 잠금 방식도 바꿔야 합니다. 지금은 INSERT가 DB 전체의 쓰기를 잠그는 SQLite의 성질에 기대고 있습니다. PostgreSQL에서는 일정 행을 `SELECT … FOR UPDATE`로 잠근 뒤 인원을 셉니다.
+
 ## 보너스
 
 - **전역 예외 처리:** `ServiceError`(400, 403, 404, 409)를 `main.py` 한 곳에서 같은 모양의 안내 화면으로 바꿉니다.
 - **검색·필터:** 클래스 제목 검색, 내 예약을 상태별로 거르기.
 - **비밀번호 해싱과 회원가입:** bcrypt. 원문은 저장하지 않습니다.
 - **하지 않은 것:** 소셜 로그인과 외부 배포.
-
-실제 요청과 응답은 [docs/run.md](docs/run.md)에 있습니다.
